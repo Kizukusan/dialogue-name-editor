@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>セリフ名前入力エディタ</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f1015;
+            --panel-bg: #1c1d26;
+            --border-color: #2b2d3b;
+            --text-color: #e0e2eb;
+            --text-muted: #8b8d9c;
+            --accent: #8b5cf6;
+            --accent-hover: #7c3aed;
+            --success: #10b981;
+            --input-bg: #14151b;
+            --font: 'Inter', 'Noto Sans JP', sans-serif;
+            --row-h: 40px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: var(--font);
+            background: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .header {
+            height: 50px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+        .brand { color: var(--accent); margin-right: 8px; }
+        .app {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            flex: 1;
+            height: calc(100vh - 50px);
+            overflow: hidden;
+        }
+
+        /* ── Left+Center Pane ── */
+        .editor-pane {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+        .col-headers {
+            display: grid;
+            grid-template-columns: 160px 1fr;
+            padding: 10px 0;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+        .col-headers > div { padding: 2px 12px; }
+        .col-headers .sub {
+            font-weight: 400;
+            font-size: 0.75rem;
+            color: #fb923c;
+            display: block;
+            margin-top: 2px;
+        }
+
+        /* The scrollable rows area */
+        #rows-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: auto;
+            background: var(--input-bg);
+            padding-bottom: 60vh;
+        }
+        #rows-container::-webkit-scrollbar { width: 12px; height: 12px; }
+        #rows-container::-webkit-scrollbar-track { background: var(--bg-color); }
+        #rows-container::-webkit-scrollbar-thumb { background: #444b59; border-radius: 6px; border: 3px solid var(--bg-color); }
+        #rows-container::-webkit-scrollbar-thumb:hover { background: #5a6273; }
+
+        .editor-row {
+            display: grid;
+            grid-template-columns: 160px 1fr;
+            min-height: var(--row-h);
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+        .editor-row:first-child { margin-top: 8px; }
+
+        .name-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 8px;
+            border-right: 1px dashed rgba(255,255,255,0.06);
+            background: rgba(28,29,38,0.5);
+            flex-shrink: 0;
+        }
+        .name-input {
+            width: 100%;
+            height: 30px;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid transparent;
+            border-radius: 4px;
+            color: var(--text-color);
+            text-align: center;
+            font-size: 14px;
+            font-family: var(--font);
+            font-weight: 500;
+            outline: none;
+            transition: all 0.1s;
+        }
+        .name-input:focus {
+            background: rgba(139,92,246,0.15);
+            border-color: var(--accent);
+            color: #fff;
+            box-shadow: 0 0 0 2px rgba(139,92,246,0.22);
+        }
+        .name-input.has-value {
+            border-color: rgba(139,92,246,0.4);
+            color: var(--accent);
+        }
+
+        .text-input {
+            width: 100%;
+            height: var(--row-h);
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-size: 15px;
+            font-family: var(--font);
+            padding: 0 16px;
+            outline: none;
+        }
+        .text-input::placeholder { color: #3a3c4a; }
+
+        /* ── Right Pane ── */
+        .right-pane {
+            display: flex;
+            flex-direction: column;
+            background: var(--panel-bg);
+            overflow-y: auto;
+        }
+        .right-pane::-webkit-scrollbar { width: 8px; }
+        .right-pane::-webkit-scrollbar-thumb { background: #393e4a; border-radius: 4px; }
+
+        .tags-area {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .section-title {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .help {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.55;
+        }
+        .tag-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-color);
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+        }
+        .tag-row:focus-within { border-color: var(--border-color); }
+        .badge {
+            background: var(--accent);
+            color: #fff;
+            width: 26px; height: 26px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 4px;
+            font-weight: 700; font-size: 0.9rem;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(139,92,246,0.4);
+        }
+        .tag-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-size: 0.9rem;
+            font-family: var(--font);
+            outline: none;
+            padding: 2px 6px;
+        }
+        .tag-input::placeholder { color: #555; }
+
+        .output-area {
+            padding: 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        #final-output {
+            flex: 1;
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+            padding: 14px;
+            font-family: var(--font);
+            font-size: 0.9rem;
+            line-height: 1.7;
+            resize: none;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            outline: none;
+        }
+        #copy-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 13px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(139,92,246,0.3);
+            transition: all 0.18s ease;
+        }
+        #copy-btn:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(139,92,246,0.4); }
+        #copy-btn:active { transform: translateY(1px); }
+        #copy-btn.success { background: var(--success); box-shadow: 0 4px 15px rgba(16,185,129,0.3); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <span class="brand">◆</span> セリフ名前入力エディタ
+</div>
+
+<div class="app">
+    <div class="editor-pane">
+        <div class="col-headers">
+            <div>名前エリア</div>
+            <div>本文エリア <span class="sub">※ ここに原稿テキストをペーストするか、入力してください。</span></div>
+        </div>
+        <div id="rows-container">
+            <!-- rows generated by JS -->
+        </div>
+    </div>
+
+    <div class="right-pane">
+        <div class="tags-area">
+            <h3 class="section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                名前登録エリア
+            </h3>
+            <p class="help">
+                名前エリアにフォーカスした状態で<b>1〜9の数字キー</b>を押すと瞬時に入力され次の行へ進みます。<b>↑↓キー</b>で行移動できます。
+            </p>
+            <div id="tags-list"></div>
+        </div>
+        <div class="output-area">
+            <h3 class="section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                最終的なテキストデータ
+            </h3>
+            <textarea id="final-output" readonly placeholder="名前が付いた完成原稿がここに表示されます。"></textarea>
+            <button id="copy-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                結果をコピーする
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const rowsContainer = document.getElementById('rows-container');
+    const finalOutput   = document.getElementById('final-output');
+    const tagsList      = document.getElementById('tags-list');
+
+    // ── Escape ──────────────────────────────────────────────
+    function esc(t) {
+        if (!t) return "";
+        return t.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+    }
+
+    // ── Tags ─────────────────────────────────────────────────
+    function initTags() {
+        let h = '';
+        for (let i = 1; i <= 9; i++) {
+            const v = esc(localStorage.getItem(`dnl_tag_${i}`) || '');
+            h += `<div class="tag-row">
+                    <div class="badge">${i}</div>
+                    <input type="text" id="tag-${i}" class="tag-input" placeholder="キャラクター名 ${i}" value="${v}">
+                  </div>`;
+        }
+        tagsList.innerHTML = h;
+    }
+    tagsList.addEventListener('input', e => {
+        if (e.target.classList.contains('tag-input')) {
+            localStorage.setItem(`dnl_tag_${e.target.id.replace('tag-','')}`, e.target.value);
+        }
+    });
+
+    function getTag(num) {
+        const el = document.getElementById(`tag-${num}`);
+        return el ? el.value.trim() : '';
+    }
+
+    // ── Row creation ─────────────────────────────────────────
+    function makeRow(text, nameVal) {
+        const row = document.createElement('div');
+        row.className = 'editor-row';
+
+        const nameCell = document.createElement('div');
+        nameCell.className = 'name-cell';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'name-input' + (nameVal ? ' has-value' : '');
+        nameInput.value = nameVal || '';
+        nameInput.placeholder = '名前';
+        nameCell.appendChild(nameInput);
+
+        const textInput = document.createElement('input');
+        textInput.type = 'text';
+        textInput.className = 'text-input';
+        textInput.value = text || '';
+        textInput.placeholder = '本文';
+
+        row.appendChild(nameCell);
+        row.appendChild(textInput);
+        return row;
+    }
+
+    function allRows() {
+        return Array.from(rowsContainer.querySelectorAll('.editor-row'));
+    }
+
+    function rowIndex(row) {
+        return allRows().indexOf(row);
+    }
+
+    // ── Final text generation ─────────────────────────────────
+    function generateFinalText() {
+        const rows = allRows();
+        const lines = rows.map(row => {
+            const name = row.querySelector('.name-input').value.trim();
+            let txt    = row.querySelector('.text-input').value;
+            if (name) {
+                if (txt.includes('「')) {
+                    txt = txt.replace('「', name + '「');
+                } else {
+                    txt = name + ' ' + txt;
+                }
+            }
+            return txt;
+        });
+        finalOutput.value = lines.join('\n');
+    }
+
+    // ── Name input keyboard events ────────────────────────────
+    rowsContainer.addEventListener('keydown', e => {
+        const target = e.target;
+        if (!target.classList.contains('name-input')) return;
+
+        const rows = allRows();
+        const row  = target.closest('.editor-row');
+        const idx  = rows.indexOf(row);
+
+        if (e.key >= '1' && e.key <= '9') {
+            e.preventDefault();
+            const tag = getTag(e.key);
+            if (tag) {
+                target.value = tag;
+                target.classList.add('has-value');
+                generateFinalText();
+                // Move to next
+                if (rows[idx + 1]) {
+                    rows[idx + 1].querySelector('.name-input').focus();
+                    rows[idx + 1].scrollIntoView({ block: 'nearest' });
+                }
+            }
+        } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+            e.preventDefault();
+            if (rows[idx + 1]) {
+                rows[idx + 1].querySelector('.name-input').focus();
+                rows[idx + 1].scrollIntoView({ block: 'nearest' });
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (rows[idx - 1]) {
+                rows[idx - 1].querySelector('.name-input').focus();
+                rows[idx - 1].scrollIntoView({ block: 'nearest' });
+            }
+        }
+    });
+
+    rowsContainer.addEventListener('input', e => {
+        if (e.target.classList.contains('name-input')) {
+            if (e.target.value.trim()) {
+                e.target.classList.add('has-value');
+            } else {
+                e.target.classList.remove('has-value');
+            }
+            generateFinalText();
+        }
+        if (e.target.classList.contains('text-input')) {
+            generateFinalText();
+        }
+    });
+
+    // ── Text input keyboard: Enter=new row, Backspace at start=merge ──
+    rowsContainer.addEventListener('keydown', e => {
+        const target = e.target;
+        if (!target.classList.contains('text-input')) return;
+        const rows = allRows();
+        const row  = target.closest('.editor-row');
+        const idx  = rows.indexOf(row);
+
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const cursorPos = target.selectionStart;
+            const before = target.value.slice(0, cursorPos);
+            const after  = target.value.slice(cursorPos);
+            target.value = before;
+            const newRow = makeRow(after, '');
+            row.after(newRow);
+            newRow.querySelector('.text-input').focus();
+            newRow.querySelector('.text-input').setSelectionRange(0, 0);
+            generateFinalText();
+        } else if (e.key === 'Backspace' && target.selectionStart === 0 && target.selectionEnd === 0 && idx > 0) {
+            e.preventDefault();
+            const prevRow = rows[idx - 1];
+            const prevInput = prevRow.querySelector('.text-input');
+            const mergePos = prevInput.value.length;
+            prevInput.value += target.value;
+            row.remove();
+            prevInput.focus();
+            prevInput.setSelectionRange(mergePos, mergePos);
+            generateFinalText();
+        }
+    });
+
+    // ── Paste into text-input: split by newlines ──────────────
+    rowsContainer.addEventListener('paste', e => {
+        const target = e.target;
+        if (!target.classList.contains('text-input')) return;
+        e.preventDefault();
+        const pasted = (e.clipboardData || window.clipboardData).getData('text');
+        const lines  = pasted.split(/\r?\n/);
+        if (lines.length === 0) return;
+
+        const rows = allRows();
+        const row  = target.closest('.editor-row');
+        const idx  = rows.indexOf(row);
+        const cursorPos = target.selectionStart;
+        const before = target.value.slice(0, cursorPos);
+        const after  = target.value.slice(target.selectionEnd);
+
+        // First line merges into current row
+        target.value = before + lines[0];
+
+        // Middle lines become new rows
+        let prevRow = row;
+        for (let i = 1; i < lines.length; i++) {
+            const txt = (i === lines.length - 1) ? lines[i] + after : lines[i];
+            const newRow = makeRow(txt, '');
+            prevRow.after(newRow);
+            prevRow = newRow;
+        }
+        // If only one line was pasted, append 'after' to current
+        if (lines.length === 1) {
+            target.value = before + lines[0] + after;
+        }
+        generateFinalText();
+    }, true); // capture phase to override container paste
+
+
+
+    // ── Copy button ───────────────────────────────────────────
+    const copyBtn = document.getElementById('copy-btn');
+    copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(finalOutput.value).then(() => {
+            const orig = copyBtn.innerHTML;
+            copyBtn.classList.add('success');
+            copyBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> コピーしました！`;
+            setTimeout(() => { copyBtn.classList.remove('success'); copyBtn.innerHTML = orig; }, 2000);
+        }).catch(err => alert('コピーに失敗しました。\n' + err));
+    });
+
+    // ── Init ──────────────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+        initTags();
+        // Create a single empty starting row
+        rowsContainer.appendChild(makeRow('', ''));
+    });
+</script>
+</body>
+</html>
